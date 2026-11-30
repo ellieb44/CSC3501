@@ -67,5 +67,5 @@ for(const selection of ['all','missed'])document.getElementById('review-'+select
 });
 function recordMiss(q){const entry=entries.find(item=>item.q===q);if(entry&&!missed.includes(entry.id)){missed.push(entry.id);save();}}
 refreshWallet();newBatch();
-window.cpuReview={open(){refreshWallet();newBatch();},recordMiss,close(){},getCoins:()=>coins,getProgress:()=>progress,spendCoin,spendCoins};
+window.cpuReview={open(){refreshWallet();newBatch();},recordMiss,close(){},getCoins:()=>coins,getProgress:()=>progress,spendCoin,spendCoins,reset(){coins=0;progress=0;missed=[];save();refreshWallet();}};
 })();

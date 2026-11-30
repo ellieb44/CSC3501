@@ -146,7 +146,7 @@ const cpuQuestions = [
   },
   {
     "topic": "CPU",
-    "question": "What connects a CPU physically to a compatible motherboard?",
+    "question": "What typically connects a socketed desktop CPU physically to its motherboard?",
     "options": [
       "Its socket",
       "Its browser cache",
@@ -154,7 +154,7 @@ const cpuQuestions = [
       "Its instruction operand"
     ],
     "correctAnswer": 0,
-    "explanation": "The socket is the physical CPU interface on the motherboard."
+    "explanation": "A socketed CPU fits into a compatible motherboard socket; some CPUs are soldered directly to the board."
   },
   {
     "topic": "CPU",
@@ -462,11 +462,11 @@ const cpuQuestions = [
     "options": [
       "Cache is always faster than registers",
       "Registers are permanent storage",
-      "Registers hold immediate working values; cache holds memory copies",
+      "Registers hold working values; cache holds copies of memory blocks",
       "Registers are larger than RAM"
     ],
     "correctAnswer": 2,
-    "explanation": "Registers and cache both speed work but serve different roles."
+    "explanation": "Registers hold working values, while cache stores memory blocks; modified cache data may not yet be written to main memory."
   },
   {
     "topic": "REGISTERS",
@@ -977,7 +977,7 @@ const cpuQuestions = [
     "question": "What is a physical CPU core?",
     "options": [
       "A software file",
-      "An execution unit capable of processing an instruction stream",
+      "A processing unit capable of executing an instruction stream",
       "A clock tick",
       "A cache byte"
     ],
@@ -1025,7 +1025,7 @@ const cpuQuestions = [
     "question": "What does overclocking mean?",
     "options": [
       "Increasing the screen size",
-      "Operating above specified baseline clock settings",
+      "Operating above the manufacturer's specified clock limits",
       "Adding more files to cache",
       "Replacing arithmetic with graphics"
     ],
@@ -1308,7 +1308,7 @@ const cpuBossQuestions = [
   {
     "stage": 2,
     "difficulty": 3,
-    "question": "The PC is 100 and instructions are 4 bytes. With no branch, what is the next sequential address?",
+    "question": "In byte-addressed memory, the PC is 100 and instructions are 4 bytes. With no branch, what is the next sequential address?",
     "options": [
       "101",
       "400",
@@ -1672,7 +1672,7 @@ const cpuBossQuestions = [
   {
     "stage": 5,
     "difficulty": 6,
-    "question": "An ideal 5-stage pipeline runs 10 instructions at one cycle per stage. How many cycles are needed including fill?",
+    "question": "An ideal 5-stage pipeline starts one instruction per cycle and runs 10 instructions at one cycle per stage. How many cycles are needed including fill?",
     "options": [
       "10",
       "5",

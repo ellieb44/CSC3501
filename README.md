@@ -1,35 +1,54 @@
-# Escape the CPU
+﻿# Escape the CPU
 
-An original pixel-art educational runner for CSC3501. Open index.html in a modern browser; no build or server required.
+Escape the CPU is a pixel-art educational runner for CSC3501. Guide a boy through a computer, avoid hazards, and answer questions about how processors work to escape the bug chasing him.
 
-Start with ENTER THE MACHINE: five automatic fade-in/fade-out story cards tell how a boy was transported into the computer, then reveal the route map (Skip story opens the map immediately). Original synthesized chiptune audio begins after this click. Toggle MUSIC at any time. Reduced-motion settings disable interface animation.
+**Authors:** Reese Foret, Destiny Rotich, Serenity Scott, Mikayla Ashley, and Ellie Bendich.
 
-Space, Up, W, or tap jumps. Hold to jump on landing. P pauses; leaving the window pauses automatically. Existing floating platforms, gaps, accelerating movement, three revive hearts, and pickups remain. Refills appear at 500 m, 1,100 m, then every 600 m while hearts are missing.
+## Play
 
-Six timed levels (60, 90, 120, 150, 180, and 210 active seconds) follow a winding map: CPU, Control Unit, Registers, ALU, Cache, and Clock. Only the first is initially available. Reaching the exit flag starts a boss fight; defeating the bug clears the level; returning to the map unlocks the next stop. Cleared levels can be replayed. Map progress lasts for the current page session. Each level starts with a lesson and a fresh three hearts. A crash costs a heart and presents a question from that level. Wrong answers give an explanation and one recovery question; a second wrong answer ends the attempt. Retry restarts the current level, preserving map unlocks. Correct answers clear nearby hazards before resuming. Clearing the final level brings the boy home. Music and the bug chase continue across the adventure.
+Open `index.html` in a modern browser. The game includes Phaser locally, so playing does not require an internet connection, installation, or a build step.
 
-The character, chasing corruption bug, music, and graphics are original procedural assets. The game runs on Phaser 4.2.1. `CpuEscapeScene` in `game.js` owns the update lifecycle, and `Phaser.Game` owns the renderer and animation loop. The procedural artwork is a Phaser CanvasTexture displayed by a Phaser Image, preserving the original graphics. Custom fixed-step collision and movement run at 120 Hz from the scene update, retaining the established jumps, ramps, hazards, pauses, and level timing. Native DOM controls preserve keyboard focus, pointer capture, quiz accessibility, and responsive layout. Existing Web Audio synthesis provides music and effects.
+Choose **New Game** to start the story. New Game resets saved progress, including levels, stars, coins, outfits, scores, and achievements. Choose **Continue Game** to return to a saved story. Progress is stored in the current browser's local storage; clearing browser data removes it.
 
-Phaser's browser distribution and MIT license are included in `vendor/`, so opening `index.html` still works offline without a build step, CDN, or development server. The npm dependency is pinned to the same version.
+Work through six levels: CPU, Control Unit, Registers, ALU, Cache, and Clock. Each begins with a lesson and ends with a question-based boss fight. Defeating the boss unlocks the next level. The running portions last 40, 70, 100, 130, 160, and 190 seconds respectively; boss fights do not count toward that time. Earn up to three stars per level based on mistakes and deaths.
 
-Run node --test game.test.cjs for the simulated-browser regression suite. It covers physics, pause, hearts, recovery, intro, all stage gates, and victory. Run `npm install` and `npm run test:browser` for the Playwright browser checks (Google Chrome required; set `PLAYWRIGHT_CHANNEL=msedge` to use Edge). They verify the real Phaser renderer, scene and texture, jumping, pause, quiz Space handling, map controls, and mobile layout. The migration was also checked against before/after screenshots: the title screen, map, and CPU lesson matched pixel-for-pixel. Listening to audio remains a manual check.
+**Learning objective:** Given a sequence of memory block requests and the state of a two-line direct-mapped cache, predict whether each access is a hit or miss and identify the line that will be filled or replaced. In the Cache level, use the displayed lines and the rule `block number modulo 2` to predict five accesses. Each prediction updates the cache and explains the outcome; at least four correct predictions open the sector. The sequence illustrates both reuse and conflicts between blocks mapped to the same line.
 
-The route map is illustrated as a motherboard with a magnified processor interior. CPU, Control Unit, register bank, ALU, cache, and clock landmarks have distinct vector icons. The Back to map button is available throughout a level, including lessons and quizzes. It freezes the attempt and asks for confirmation. Keep playing or Escape restores the exact previous screen. Confirming discards the attempt; re-entering starts that level at its beginning with fresh hearts, while completed-level unlocks remain.
+## Controls
 
-The home screen now features an original pixel-art bedroom with a boy at his computer. Begin the story plays five illustrated cutscene phases: bedroom, shaking, pull/poof, trapped inside, and the escape objective. Reduced-motion settings disable shaking and fades. The animation uses Canvas primitives and shares no assets with referenced games. The soundtrack contains eight original procedural compositions: a quiet bedroom theme, Circuit Atlas for the map, and Boot Run, Signal Orders, Bit Vault, Logic Reactor, Fast Lane, and Last Cycle for the six levels. Arcade arpeggios mark trapping, teleportation, arrival, answers, and level completion. Music begins after interacting with the home screen; the music toggle mutes both music and effects. Audio quality should be checked manually with sound enabled.
+- **Run:** Press Space, Up, or W, or tap to jump. Hold to jump again on landing.
+- **Pause:** Press P. The game also pauses when the window loses focus.
+- **Map:** Use the arrow keys or WASD to walk, then Enter or Space at a component to enter. On touch screens, use the on-screen walking and enter buttons.
+- **Dialogue:** Click text to reveal it immediately.
+- **Back to map:** Use the button during a level and confirm to leave. Re-entering starts that level again.
 
-The story now ends with a walk-out transition, followed by the boy stepping onto a low-resolution 400 x 220 pixel map. Use arrows or WASD to travel along the copper bus (right/up forward, left/down backward), and Enter or Space to start a level when standing at its component. Locked routes block movement. Touch users can hold the WALK buttons and use the Enter button. Optional destination buttons walk the boy to a component; they do not start a level remotely. Returning from a level places the boy at that component. Map movement stops on blur.
+## More ways to play
 
-Dialogue now reveals one character at a time with original electronic voice blips and punctuation pauses. Story narration, lessons, and quiz explanations use this effect. Click a dialogue paragraph to reveal the rest immediately. Reduced-motion users get full text immediately; dialogue has a full-text accessibility label. Global delegated interaction audio covers buttons, summaries, destination controls, and typed text; native keyboard button activation is included. Map navigation and jumps have short synth cues. SOUND ON/OFF controls music and all effects.
+- **Review:** Practice questions from all levels or revisit missed questions. Every 10 correct answers earns a coin; progress carries across batches.
+- **Shop:** Spend coins on outfits, some with special abilities. Equip an owned outfit at no additional cost.
+- **Skip question:** Spend one coin to skip an unanswered question during a level or boss fight.
+- **Free Play:** Run an endless course without quizzes or bosses and try to beat your separate distance record.
+- **Achievements:** Track milestones earned while playing.
 
-Start game now fades the full-screen room to black before swapping to the cutscene layout, then fades back in. After the boy shrinks into the monitor, the camera eases toward its center and zooms through the screen. The computer interior appears inside the monitor during the zoom, aligned with the next full-screen interior shot. Reduced-motion settings bypass the title fade and camera movement.
+## Development and tests
 
-At each exit, the runner turns to face the bug in a stationary quiz battle. Bosses have 3, 4, 5, 6, 7, and 8 HP across the six levels. Correct answers deal one damage; wrong answers consume a revive, and a wrong answer with no revives left ends the attempt. The next level unlocks only after defeating its boss. There are 48 boss-only questions, ranging from CPU concepts and control-flow scenarios to register/address calculations, binary ALU operations, cache performance, and CPI/pipeline problems. Boss battles do not count toward the running timer. The health bar and hit reaction show damage; Space cannot select boss answers. Back to map can be canceled without losing the current question or boss health.
+The game uses JavaScript, HTML, CSS, and Phaser 4.2.1. Phaser's browser distribution and license are included in `vendor/`. The game loop and physics are in `game.js`; questions are in `questions.js`, and the review and achievement systems are in `review.js` and `achievements.js`.
 
-The runner also encounters occasional tightly packed groups of two to four transistors. Later levels use longer groups, with a recovery interval after each group; each group fits within one jump.
+With Node.js installed, run the automated tests:
 
-Boss questions are docked beside the arena on desktop and beneath it on smaller screens. The arena stays visible while scrolling through mobile answers. Each level has a different bug silhouette and shell markings; defeated bugs squash into a persistent cartoon splat, with a short splash animation and sound. Reduced-motion settings show the splat immediately. Wire insulation, highlights, and shadows follow each level's palette, with exposed ends marking the jumps.
+```sh
+npm install
+npm test
+```
 
-The map has Map and Review tabs. Review draws batches of 10 distinct random questions from all 138 regular and boss questions, including locked levels. Answer each question before advancing; after the tenth answer, see your batch score and start another random batch. Every ten correct practice answers earns one coin; wrong answers do not reset progress. Coins and progress are stored locally in this browser. Each question in a batch awards credit only once. Coin progress carries across batches.
+For the Playwright browser tests, install the dependencies and run:
 
-During unanswered run, recovery, or boss questions, spend one coin using **Skip question**. A run skip resumes play; a boss skip deals one damage and shows the explanation. Skips do not count as correct answers or attempts in run accuracy, and do not award coins. Coins cannot be spent on answered questions or while the leave-confirmation dialog is open.
+```sh
+npm run test:browser
+```
+
+The browser tests use Google Chrome by default. Set `PLAYWRIGHT_CHANNEL=msedge` to use Microsoft Edge. Audio should also be checked manually with sound enabled.
+
+## Course gallery submission
+
+Place the self-contained game files in `games/escape-the-cpu/` in the course repository, excluding development dependencies and generated test output. Append the entry in `gallery-entry.yml` to the course repository's `_data/games.yml`, preserving other entries. The included PNG thumbnail is 800 × 450 pixels. Submit the changes through a pull request to the course repository.

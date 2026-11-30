@@ -4,6 +4,7 @@ const path=require('node:path');
 const gameUrl=pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 async function boot(page){
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ page.on('dialog',dialog=>dialog.accept());
  await page.goto(gameUrl);
  await page.waitForFunction(()=>window.cpuGame?.isRunning&&cpuGame.scene.isActive('CpuEscape'));
  return errors;
@@ -95,13 +96,14 @@ test('mobile canvas and map controls retain the original responsive layout',asyn
 async function bootBossFixture(page){
  const fs=require('node:fs');const root=path.resolve(__dirname,'..');
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
+ page.on('dialog',dialog=>dialog.accept());
  await page.route('http://cpu.test/**',async route=>{
   const relative=new URL(route.request().url()).pathname.slice(1)||'index.html';
   const file=path.resolve(root,relative);
   if(!file.startsWith(root+path.sep)){await route.abort();return;}
   if(relative==='game.js'){
    const source=fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n').replace('hud();\n// Start Phaser',
-    'window.__bossTest={begin(index){unlocked=Math.max(unlocked,index);enterLevel(index);resume();elapsed=stageDuration(index);step(STEP);}};hud();\n// Start Phaser');
+    'window.__bossTest={begin(index){unlocked=Math.max(unlocked,index);enterLevel(index);resume();elapsed=stageDuration(index);step(STEP);},cache(){unlocked=4;enterLevel(4);}};hud();\n// Start Phaser');
    await route.fulfill({contentType:'text/javascript',body:source});
   }else await route.fulfill({path:file});
  });
@@ -109,6 +111,20 @@ async function bootBossFixture(page){
  await page.waitForFunction(()=>window.cpuGame?.isRunning&&cpuGame.scene.isActive('CpuEscape'));
  return errors;
 }
+test('cache challenge shows hits, conflict misses, and requires a passing score',async({page})=>{
+ const errors=await bootBossFixture(page);
+ await page.evaluate(()=>window.__bossTest.cache());
+ await page.getByRole('button',{name:'Open cache challenge'}).click();
+ for(const [choice,feedback] of [['Miss','Miss: block 0'],['Miss','Miss: block 1'],['Hit','Hit: block 0'],['Miss','Miss: block 2'],['Miss','Miss: block 0']]){
+  await page.getByRole('button',{name:choice,exact:true}).click();
+  await expect(page.locator('#feedback')).toContainText(feedback);
+  await page.locator('#action').click();
+ }
+ await expect(page.locator('#title')).toHaveText('5 / 5 predictions correct');
+ await page.getByRole('button',{name:'Run this sector'}).click();
+ await expect(page.locator('#overlay')).toBeHidden();
+ expect(errors).toEqual([]);
+});
 test('boss health, turnaround, answers, defeat, and final victory work in Phaser',async({page})=>{
  const errors=await bootBossFixture(page);
  await page.evaluate(()=>{
@@ -280,11 +296,10 @@ test('the fitting room animates outfit previews and shows lock and equip states'
  await page.addInitScript(()=>{
   localStorage.setItem('cpuEscapeCoinGrant10','1');
   localStorage.setItem('cpuEscapePractice',JSON.stringify({coins:30,progress:0}));
+  localStorage.setItem('cpuEscapeStory',JSON.stringify({stars:[]}));
  });
  const errors=await boot(page);
- await page.click('#start');
- await page.click('#action');
- await page.getByRole('button',{name:'No thanks'}).click();
+ await page.click('#continue-game');
  await page.getByRole('tab',{name:'Shop'}).click();
  const preview=page.locator('#shop-preview-art');
  await expect(preview).toHaveAttribute('aria-label','Classic courier preview');

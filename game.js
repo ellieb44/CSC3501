@@ -453,7 +453,7 @@ function nextQuestion(){
 }
 function applyLevelColor(){ui.stage.style.setProperty?.('--level-color',stageData().color);}
 // Each successive level adds thirty seconds of active running.
-const stageDuration=index=>30+index*30;
+const stageDuration=index=>40+index*30;
 // Distinct tiers: faster runs, shorter rests, and more demanding terrain.
 const difficulty=[
  {speed:.92,rest:1.55,gap:.16,mounted:.15,popup:.15,sections:2,sky:1},
@@ -790,7 +790,35 @@ function modal(label,title,description,button,callback){ui.description.classList
 function resume(){applyLevelColor();window.cpuDialogue.clear();ui.controls.hidden=false;ui.hud.hidden=false;state='running';held=false;buffer=0;ui.overlay.hidden=true;}
 function start(index=0){freePlay=false;resetBoss();resetBugTrail();window.cpuAudio?.setScene(index);document.getElementById('level-toolbar').hidden=false;document.getElementById('world-map').hidden=true;ui.stage.classList.remove('story-mode');stageIndex=0;gateAt=stageLength(0);gate=false;recovery=false;correctCount=0;attempts=0;levelWrong=0;levelDeaths=0;ui.home.hidden=true;ui.stage.hidden=false;ui.controls.hidden=false;ui.hud.hidden=false;revives=reviveLimit();automaticRecovery=equippedStyle==='golden-girl';pickups=[];heartNumber=1;jumpPickups=[];nextJumpPickup=600;slowPickups=[];nextSlowPickup=3000;ghostPickups=[];nextGhostPickup=1800;ghostTime=0;slowTime=0;doubleJump=0;jumpNotice=0;noticeText='';airJumpUsed=false;distance=0;elapsed=0;speed=360*.92;y=FLOOR-SIZE;vy=0;angle=0;obstacles=[];platforms=[];gaps=[];grounded=true;spawnCount=0;nextSpawn=850;invincible=0;resume();hud();canvas.focus();}
 ui.action.addEventListener('click',()=>{ui.overlay.style.opacity='1';action?.();});
-function lesson(){applyLevelColor();document.getElementById('level-location').textContent='LEVEL '+(stageIndex+1)+' / '+stageData().name;state='lesson';modal('SECTOR '+(stageIndex+1)+' / '+stageData().name,stageData().name,stageData().lesson,'Run this sector',resume);}
+function lesson(){applyLevelColor();document.getElementById('level-location').textContent='LEVEL '+(stageIndex+1)+' / '+stageData().name;state='lesson';modal('SECTOR '+(stageIndex+1)+' / '+stageData().name,stageData().name,stageData().lesson,stageIndex===4?'Open cache challenge':'Run this sector',stageIndex===4?startCacheChallenge:resume);}
+// A two-line direct-mapped cache: block n can occupy only line n % 2.
+function startCacheChallenge(){
+ const requests=[0,1,0,2,0],lines=[null,null];let index=0,correct=0;
+ state='cache-challenge';
+ function show(){
+  const block=requests[index],line=block%2;
+  modal('CACHE / DIRECT MAPPED','Predict the cache access',`A two-line cache starts empty. Block N belongs in line N modulo 2. Predict each access; a miss replaces that line. Get at least 4 of 5 right to open the sector.`, '',null);
+  const diagram=document.createElement('p');diagram.className='cache-diagram';
+  diagram.textContent=`Line 0: ${lines[0]===null?'empty':'block '+lines[0]}  |  Line 1: ${lines[1]===null?'empty':'block '+lines[1]}  |  Request: block ${block} → line ${line}  (${index+1}/5)`;
+  ui.answers.append(diagram);
+  for(const prediction of ['Hit','Miss']){
+   const button=document.createElement('button');button.type='button';button.textContent=prediction;
+   button.addEventListener('click',()=>{
+    const hit=lines[line]===block;if((prediction==='Hit')===hit)correct++;
+    if(!hit)lines[line]=block;
+    for(const child of ui.answers.children)child.disabled=true;
+    ui.feedback.textContent=`${hit?'Hit: block '+block+' was already in line '+line+'.':'Miss: block '+block+' loads into line '+line+', replacing its previous contents.'} ${((prediction==='Hit')===hit)?'Correct.':'Not quite.'}`;
+    index++;ui.action.hidden=false;ui.action.textContent=index<requests.length?'Next access':'See result';
+    action=index<requests.length?show:finish;
+   });ui.answers.append(button);
+  }
+ }
+ function finish(){
+  const passed=correct>=4;
+  modal('CACHE / RESULTS',`${correct} / 5 predictions correct`,passed?'Cache access complete. Notice how blocks 0 and 2 compete for line 0.':'Try again: a hit requires the requested block to already be in its mapped line. Blocks 0 and 2 compete for line 0.',passed?'Run this sector':'Try again',passed?resume:startCacheChallenge);
+ }
+ show();
+}
 const story=[['Welcome to CPU Escape.','Just a boy, his bedroom, and one more night at the computer.'],['Something is wrong.','The screen hums. The computer shakes. Then he starts shaking, too.'],['POOF!','A strange force pulls him toward the screen... and the boy disappears.'],['OH NO!','You are trapped inside the computer! And something is coming for you.'],['Find your way home.','Outrun the bug. Cross each computer component. Reach every exit to escape alive.']];
 function storyCard(){if(storyPage===1)window.cpuAudio?.effect('stuck');if(storyPage===2)window.cpuAudio?.effect('portal');if(storyPage===3)window.cpuAudio?.effect('arrival');const card=story[storyPage];modal('CPU ESCAPE / PROLOGUE',card[0],card[1],'Skip story',openStoryMap);}
 function intro(){introEntry=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:1.2;const curtain=document.getElementById('scene-curtain');curtain.hidden=!introEntry;curtain.style.opacity='0';window.cpuAudio?.setScene('home');document.getElementById('level-toolbar').hidden=true;window.cpuAudio?.start();ui.home.hidden=true;ui.stage.hidden=false;ui.hud.hidden=true;ui.controls.hidden=true;ui.stage.classList.add('story-mode');state='intro';storyPage=0;storyTime=0;storyCard();if(introEntry>0){ui.home.hidden=false;ui.stage.hidden=true;}}
@@ -899,8 +927,19 @@ tutorialSkip.addEventListener('click',closeMapTour);
 tutorialText.addEventListener('click',()=>window.cpuDialogue.finish(tutorialText));
 ui.start.addEventListener('click',()=>{
  if(state!=='ready')return;
- if(hasStorySave&&!window.confirm('Start a new game? This resets your story levels and stars.'))return;
+ if(!window.confirm('Start a new game? This resets all progress, including levels, skins, coins, scores, and achievements.'))return;
  levelStars.fill(null);
+ storyPerformance=createPerformanceStats();
+ ownedStyles=new Set(['classic']);equippedStyle='classic';shopSelection='classic';
+ best=0;freeBest=0;
+ window.cpuReview.reset();
+ window.cpuAchievements?.reset();
+ try{
+  localStorage.setItem('cpuEscapeCharacter',JSON.stringify({owned:['classic'],equipped:'classic'}));
+  localStorage.setItem('cpuEscapeBest','0');localStorage.setItem('cpuEscapeFreeBest','0');
+  localStorage.setItem('cpuEscapeLevelStars',JSON.stringify(levelStars));
+ }catch{}
+ saveStory();
  window.cpuAchievements?.beginStory();
  window.cpuAchievements?.evaluateProgression(levelStars);
  restoreStoryRoute();
@@ -986,7 +1025,7 @@ function askQuestion(isRecovery=false){
  state='quiz';recovery=isRecovery;const q=cpuQuestions[nextQuestion()];
  modal((gate?'SECTOR GATE':'BUG ENCOUNTER')+(isRecovery?' / RECOVERY':' / CPU CHECK'),q.question,isRecovery?'One more chance. Use the explanation you just learned.':gate?'Prove what you learned to open the next sector.':'The bug caught you. Answer to escape. A wrong answer gives you an explanation and one recovery question.','',null);
  q.options.forEach((option,i)=>{const button=document.createElement('button');button.textContent=String.fromCharCode(65+i)+'. '+option;button.addEventListener('click',()=>{
- if(state!=='quiz')return;hideSkip();const correct=i===q.correctAnswer;if(!correct){levelWrong++;window.cpuReview.recordMiss(q);}if(!isRecovery){attempts++;if(correct)correctCount++;}state=correct?'saved':isRecovery?'over':'review'; window.cpuAchievements?.recordAnswer({
+ if(state!=='quiz')return;hideSkip();const correct=i===q.correctAnswer;recordPerformanceAnswer(correct);if(!correct){levelWrong++;window.cpuReview.recordMiss(q);}if(!isRecovery){attempts++;if(correct)correctCount++;}state=correct?'saved':isRecovery?'over':'review'; window.cpuAchievements?.recordAnswer({
  correct,
  recovery:isRecovery
 });
@@ -995,7 +1034,7 @@ function askQuestion(isRecovery=false){
  if(!correct&&automaticRecovery){automaticRecovery=false;ui.action.hidden=false;ui.action.textContent='Automatic recovery';action=()=>gate?completeGate():clearRunway();ui.action.focus();window.cpuAudio?.effect('wrong');return;}
  ui.action.hidden=false;ui.action.textContent=correct?(gate?'Open gate':'Escape the bug'):isRecovery?'Retry this level':'Try recovery question';action=correct?(gate?completeGate:clearRunway):isRecovery?()=>enterLevel(stageIndex):()=>askQuestion(true);ui.action.focus();window.cpuAudio?.effect(correct?'correct':'wrong');
  });ui.answers.append(button);});hideWrongAnswers(q,[...ui.answers.children]);[...ui.answers.children].find(button=>!button.disabled)?.focus();
- offerSkip(()=>{window.cpuAchievements?.recordAnswer({ skipped:true});if(gate)completeGate();else clearRunway();
+ offerSkip(()=>{recordPerformanceAnswer(false,true);window.cpuAchievements?.recordAnswer({ skipped:true});if(gate)completeGate();else clearRunway();
 });
 }
 function crash(lethal=false){if(state!=='running')return;if(freePlay){if(equippedStyle==='football'&&revives>3){revives--;clearRunway();hud();return;}if(automaticRecovery){automaticRecovery=false;clearRunway();hud();return;}saveFreeBest();state='over';hud();window.cpuAudio?.effect('stuck');modal('FREE PLAY / RUN OVER',lethal?'You hit the tunnel ceiling.':'The bug caught you.',`Distance: ${Math.floor(distance/10)} m. High score: ${freeBest} m.`,'Play again',startFreePlay);return;}if(lethal)revives=0;window.cpuAudio?.effect('stuck');save();if(revives===0&&automaticRecovery){levelDeaths++;automaticRecovery=false;clearRunway();hud();return;}if(revives===0){state='over';hud();modal('SYSTEM / GAME OVER',lethal?'You hit the tunnel ceiling.':'No revives left.',`Your run ended at ${Math.floor(distance/10)} m.`,'Retry this level',()=>enterLevel(stageIndex));return;}revives--;gate=false;hud();askQuestion();}
@@ -1089,6 +1128,7 @@ function step(dt){if(state!=='confirm-leave'&&introEntry<=0)window.cpuDialogue.u
  if(before<BOSS_DEATH_DURATION&&boss.deathTime>=BOSS_DEATH_DURATION){ui.overlay.hidden=false;ui.action.focus();}
  }}return;}if(state!=='running')return;doubleJump=Math.max(0,doubleJump-dt);ghostTime=Math.max(0,ghostTime-dt);slowTime=Math.max(0,slowTime-dt);jumpNotice=Math.max(0,jumpNotice-dt);elapsed+=dt; speed=slowTime>0?360*.9:(360+260*(1-Math.exp(-elapsed/100)))*difficulty[stageIndex].speed;distance+=speed*dt;invincible=Math.max(0,invincible-dt);buffer=Math.max(0,buffer-dt); if(!freePlay){
  window.cpuAchievements?.recordPlayTime(dt);
+ storyPerformance.playTime+=dt;
 }
  if(grounded&&(held||buffer>0)){vy=-830;buffer=0;grounded=false;}
  const wasGrounded=grounded;
