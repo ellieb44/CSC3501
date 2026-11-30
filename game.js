@@ -929,6 +929,7 @@ ui.start.addEventListener('click',()=>{
  if(state!=='ready')return;
  if(!window.confirm('Start a new game? This resets all progress, including levels, skins, coins, scores, and achievements.'))return;
  levelStars.fill(null);
+ storyPerformance=createPerformanceStats();
  ownedStyles=new Set(['classic']);equippedStyle='classic';shopSelection='classic';
  best=0;freeBest=0;
  window.cpuReview.reset();
@@ -1024,7 +1025,7 @@ function askQuestion(isRecovery=false){
  state='quiz';recovery=isRecovery;const q=cpuQuestions[nextQuestion()];
  modal((gate?'SECTOR GATE':'BUG ENCOUNTER')+(isRecovery?' / RECOVERY':' / CPU CHECK'),q.question,isRecovery?'One more chance. Use the explanation you just learned.':gate?'Prove what you learned to open the next sector.':'The bug caught you. Answer to escape. A wrong answer gives you an explanation and one recovery question.','',null);
  q.options.forEach((option,i)=>{const button=document.createElement('button');button.textContent=String.fromCharCode(65+i)+'. '+option;button.addEventListener('click',()=>{
- if(state!=='quiz')return;hideSkip();const correct=i===q.correctAnswer;if(!correct){levelWrong++;window.cpuReview.recordMiss(q);}if(!isRecovery){attempts++;if(correct)correctCount++;}state=correct?'saved':isRecovery?'over':'review'; window.cpuAchievements?.recordAnswer({
+ if(state!=='quiz')return;hideSkip();const correct=i===q.correctAnswer;recordPerformanceAnswer(correct);if(!correct){levelWrong++;window.cpuReview.recordMiss(q);}if(!isRecovery){attempts++;if(correct)correctCount++;}state=correct?'saved':isRecovery?'over':'review'; window.cpuAchievements?.recordAnswer({
  correct,
  recovery:isRecovery
 });
@@ -1033,7 +1034,7 @@ function askQuestion(isRecovery=false){
  if(!correct&&automaticRecovery){automaticRecovery=false;ui.action.hidden=false;ui.action.textContent='Automatic recovery';action=()=>gate?completeGate():clearRunway();ui.action.focus();window.cpuAudio?.effect('wrong');return;}
  ui.action.hidden=false;ui.action.textContent=correct?(gate?'Open gate':'Escape the bug'):isRecovery?'Retry this level':'Try recovery question';action=correct?(gate?completeGate:clearRunway):isRecovery?()=>enterLevel(stageIndex):()=>askQuestion(true);ui.action.focus();window.cpuAudio?.effect(correct?'correct':'wrong');
  });ui.answers.append(button);});hideWrongAnswers(q,[...ui.answers.children]);[...ui.answers.children].find(button=>!button.disabled)?.focus();
- offerSkip(()=>{window.cpuAchievements?.recordAnswer({ skipped:true});if(gate)completeGate();else clearRunway();
+ offerSkip(()=>{recordPerformanceAnswer(false,true);window.cpuAchievements?.recordAnswer({ skipped:true});if(gate)completeGate();else clearRunway();
 });
 }
 function crash(lethal=false){if(state!=='running')return;if(freePlay){if(equippedStyle==='football'&&revives>3){revives--;clearRunway();hud();return;}if(automaticRecovery){automaticRecovery=false;clearRunway();hud();return;}saveFreeBest();state='over';hud();window.cpuAudio?.effect('stuck');modal('FREE PLAY / RUN OVER',lethal?'You hit the tunnel ceiling.':'The bug caught you.',`Distance: ${Math.floor(distance/10)} m. High score: ${freeBest} m.`,'Play again',startFreePlay);return;}if(lethal)revives=0;window.cpuAudio?.effect('stuck');save();if(revives===0&&automaticRecovery){levelDeaths++;automaticRecovery=false;clearRunway();hud();return;}if(revives===0){state='over';hud();modal('SYSTEM / GAME OVER',lethal?'You hit the tunnel ceiling.':'No revives left.',`Your run ended at ${Math.floor(distance/10)} m.`,'Retry this level',()=>enterLevel(stageIndex));return;}revives--;gate=false;hud();askQuestion();}
@@ -1127,6 +1128,7 @@ function step(dt){if(state!=='confirm-leave'&&introEntry<=0)window.cpuDialogue.u
  if(before<BOSS_DEATH_DURATION&&boss.deathTime>=BOSS_DEATH_DURATION){ui.overlay.hidden=false;ui.action.focus();}
  }}return;}if(state!=='running')return;doubleJump=Math.max(0,doubleJump-dt);ghostTime=Math.max(0,ghostTime-dt);slowTime=Math.max(0,slowTime-dt);jumpNotice=Math.max(0,jumpNotice-dt);elapsed+=dt; speed=slowTime>0?360*.9:(360+260*(1-Math.exp(-elapsed/100)))*difficulty[stageIndex].speed;distance+=speed*dt;invincible=Math.max(0,invincible-dt);buffer=Math.max(0,buffer-dt); if(!freePlay){
  window.cpuAchievements?.recordPlayTime(dt);
+ storyPerformance.playTime+=dt;
 }
  if(grounded&&(held||buffer>0)){vy=-830;buffer=0;grounded=false;}
  const wasGrounded=grounded;

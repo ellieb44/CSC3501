@@ -15,7 +15,7 @@ function setup(random=Math.random,captureDrawing=false,storage=new Map(),unlockA
  const source=fs.readFileSync('game.js','utf8').replace(/\r\n/g,'\n').replace('const UNLOCK_ALL_LEVELS=false;',`const UNLOCK_ALL_LEVELS=${unlockAll};`).replace('hud();\n// Start Phaser',`globalThis.physics={
  set(v){if(v.stageIndex!==undefined)stageIndex=v.stageIndex;if(v.spawnCount!==undefined)spawnCount=v.spawnCount;if(v.nextSpawn!==undefined)nextSpawn=v.nextSpawn;if(v.y!==undefined)y=v.y;if(v.vy!==undefined)vy=v.vy;if(v.grounded!==undefined)grounded=v.grounded;if(v.elapsed!==undefined)elapsed=v.elapsed;if(v.distance!==undefined)distance=v.distance;if(v.revives!==undefined)revives=v.revives;if(v.obstacles)obstacles=v.obstacles;if(v.platforms)platforms=v.platforms;if(v.gaps)gaps=v.gaps;},
  get(){return {y,vy,grounded,state,unlocked,bossActive:boss.active,bossHp:boss.hp,bossMaxHp:boss.maxHp,bossDeathTime:boss.deathTime,attempts,correctCount,platforms:platforms.length,gaps:gaps.length};},
- appearance(){return {bugs:bugLooks,bosses:bossLooks,color:stageData().color,wire:blendColor(stageData().color,stageData().background,.45)};},step,spawn,updatePickups,heartDistance,loot(){return {revives,heartNumber,pickups,obstacles,platforms,gaps};}
+ appearance(){return {bugs:bugLooks,bosses:bossLooks,color:stageData().color,wire:blendColor(stageData().color,stageData().background,.45)};},stageDuration,step,spawn,updatePickups,heartDistance,loot(){return {revives,heartNumber,pickups,obstacles,platforms,gaps};}
  };hud();\n// Start Phaser`);
  vm.runInContext(source,sandbox);
  let time=0;function tick(n){for(let i=0;i<n;i++){time+=1000/60;frame(time);}}
@@ -734,7 +734,8 @@ test('final level displays the end-of-game performance summary',()=>{
  for(let level=0;level<6;level++){
   s.go(level);
   e.action.click();
-  s.physics.set({elapsed:30+level*30});
+  if(level===4)solveCache(s);
+  s.physics.set({elapsed:s.physics.stageDuration(level)});
   s.physics.step(1/120);
   defeatBoss(s);
 
@@ -769,7 +770,7 @@ test('story performance statistics are saved after completing a level',()=>{
 
  s.go(0);
  e.action.click();
- s.physics.set({elapsed:30});
+ s.physics.set({elapsed:s.physics.stageDuration(0)});
  s.physics.step(1/120);
  defeatBoss(s);
 
@@ -818,4 +819,34 @@ test('starting a new game resets all performance statistics',()=>{
  });
 
  assert.deepEqual(saved.stars,Array(6).fill(null));
+ const reloaded=setup(Math.random,false,storage);
+ reloaded.elements['continue-game'].click();
+ assert.deepEqual(JSON.parse(storage.get('cpuEscapeStory')).performance,saved.performance);
+});
+
+test('story performance records encounters, recovery skips, bosses and active running time',()=>{
+ const storage=new Map(),s=setup(Math.random,false,storage),e=s.elements;
+ practice(s,10);e.action.click();
+ const crash=()=>{s.physics.set({y:540,vy:300,grounded:false,gaps:[{x:180,w:150}]});s.physics.step(1/120);};
+ crash();e.answers.children[(s.correct()+1)%4].click();e.action.click();
+ e['skip-question'].click();assert.equal(s.physics.get().state,'running');
+ for(let i=0;i<181;i++){s.physics.set({obstacles:[],platforms:[],gaps:[],y:528,vy:0,grounded:true});s.physics.step(1/120);}
+ crash();assert.equal(s.physics.get().state,'quiz');
+ e.answers.children[s.correct()].click();e.action.click();
+ s.physics.set({elapsed:s.physics.stageDuration(0)});s.physics.step(1/120);defeatBoss(s);
+ const performance=JSON.parse(storage.get('cpuEscapeStory')).performance;
+ assert.equal(performance.correct,4);
+ assert.equal(performance.incorrect,1);
+ assert.equal(performance.skipped,1);
+ assert.equal(performance.automatic,0);
+ assert.ok(performance.playTime>=1.5);
+ const reloaded=setup(Math.random,false,storage);
+ reloaded.elements['continue-game'].click();
+ reloaded.go(1);reloaded.elements.action.click();
+ reloaded.physics.set({elapsed:reloaded.physics.stageDuration(1)});reloaded.physics.step(1/120);defeatBoss(reloaded);
+ const continued=JSON.parse(storage.get('cpuEscapeStory')).performance;
+ assert.equal(continued.correct,performance.correct+4);
+ assert.equal(continued.incorrect,performance.incorrect);
+ assert.equal(continued.skipped,performance.skipped);
+ assert.ok(continued.playTime>performance.playTime);
 });
