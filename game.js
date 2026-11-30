@@ -1,4 +1,4 @@
-﻿/* Phaser owns the scene, renderer, and game loop; simulation remains fixed at 120 Hz. */
+/* Phaser owns the scene, renderer, and game loop; simulation remains fixed at 120 Hz. */
 (() => {
 'use strict';
 const canvas=document.getElementById('game');
@@ -437,9 +437,7 @@ artwork.width=W;artwork.height=H;
 let state='ready',distance=0,elapsed=0,speed=360,best=0,y=FLOOR-SIZE,vy=0,angle=0,held=false,buffer=0,obstacles=[],nextSpawn=850,invincible=0,lastQuestion=-1,accumulator=0,previous=0,action=start;
 let freePlay=false,freeBest=0;
 try{const stored=Number(localStorage.getItem('cpuEscapeFreeBest'));if(Number.isFinite(stored)&&stored>0)freeBest=Math.floor(stored);}catch{}
-// Temporary testing switch: set false to restore normal level progression.
-const UNLOCK_ALL_LEVELS=false;
-let unlocked=UNLOCK_ALL_LEVELS?cpuStages.length-1:0,storyTime=0,storyPage=0,introEntry=0;
+let unlocked=0,storyTime=0,storyPage=0,introEntry=0;
 const questionBags=new Map();
 function nextQuestion(){
  let bag=questionBags.get(stageIndex);
@@ -539,7 +537,7 @@ levelStars=levelStars.map((_,i)=>validStarRating(savedStars?.[i])?savedStars[i]:
 function restoreStoryRoute(){
  const next=levelStars.indexOf(null);
  const cleared=next===-1?cpuStages.length:next;
- unlocked=UNLOCK_ALL_LEVELS?Math.max(cleared,cpuStages.length-1):cleared;
+ unlocked=cleared;
  stageIndex=Math.min(cleared,cpuStages.length-1);
 }
 restoreStoryRoute();
@@ -786,7 +784,7 @@ function startFreePlay(){
  hud();
 }
 function save(){best=Math.max(best,Math.floor(distance/10)*(equippedStyle==='mike'?2:1));try{localStorage.setItem('cpuEscapeBest',String(best));}catch{}}
-function modal(label,title,description,button,callback){ui.description.classList.remove('performance-summary');hideSkip();held=false;buffer=0;ui.overlay.hidden=false;ui.eyebrow.textContent=label;ui.title.textContent=title;window.cpuDialogue.clear();window.cpuDialogue.write(ui.description,description);ui.answers.replaceChildren();ui.feedback.textContent='';ui.action.textContent=button;ui.action.hidden=!button;action=callback;if(button)ui.action.focus();}
+function modal(label,title,description,button,callback){document.getElementById('victory-art').hidden=true;ui.description.classList.remove('performance-summary');hideSkip();held=false;buffer=0;ui.overlay.hidden=false;ui.eyebrow.textContent=label;ui.title.textContent=title;window.cpuDialogue.clear();window.cpuDialogue.write(ui.description,description);ui.answers.replaceChildren();ui.feedback.textContent='';ui.action.textContent=button;ui.action.hidden=!button;action=callback;if(button)ui.action.focus();}
 function resume(){applyLevelColor();window.cpuDialogue.clear();ui.controls.hidden=false;ui.hud.hidden=false;state='running';held=false;buffer=0;ui.overlay.hidden=true;}
 function start(index=0){freePlay=false;resetBoss();resetBugTrail();window.cpuAudio?.setScene(index);document.getElementById('level-toolbar').hidden=false;document.getElementById('world-map').hidden=true;ui.stage.classList.remove('story-mode');stageIndex=0;gateAt=stageLength(0);gate=false;recovery=false;correctCount=0;attempts=0;levelWrong=0;levelDeaths=0;ui.home.hidden=true;ui.stage.hidden=false;ui.controls.hidden=false;ui.hud.hidden=false;revives=reviveLimit();automaticRecovery=equippedStyle==='golden-girl';pickups=[];heartNumber=1;jumpPickups=[];nextJumpPickup=600;slowPickups=[];nextSlowPickup=3000;ghostPickups=[];nextGhostPickup=1800;ghostTime=0;slowTime=0;doubleJump=0;jumpNotice=0;noticeText='';airJumpUsed=false;distance=0;elapsed=0;speed=360*.92;y=FLOOR-SIZE;vy=0;angle=0;obstacles=[];platforms=[];gaps=[];grounded=true;spawnCount=0;nextSpawn=850;invincible=0;resume();hud();canvas.focus();}
 ui.action.addEventListener('click',()=>{ui.overlay.style.opacity='1';action?.();});
@@ -981,6 +979,7 @@ function performanceSummary(){
 }
 
 function showPerformanceSummary(){
+ state='won';ui.stage.classList.remove('story-mode');ui.overlay.style.opacity='1';
  modal(
   'FINAL PERFORMANCE SUMMARY',
   'The boy is finally home.',
@@ -991,6 +990,20 @@ function showPerformanceSummary(){
 
  window.cpuDialogue.finish(ui.description);
  ui.description.classList.add('performance-summary');
+ document.getElementById('victory-art').hidden=false;
+}
+const endingCards=[
+ ['The way out.','The bug is gone. A familiar glow shines at the end of the circuit.'],
+ ['Back through the screen.','The machine hums as the courier finds his way home.'],
+ ['Home at last.','The room is quiet again. You escaped the CPU.']
+];
+let endingPage=0,endingTime=0;
+function endingCard(){const [title,description]=endingCards[endingPage];modal('CPU ESCAPE / EPILOGUE',title,description,'Skip ending',showPerformanceSummary);}
+function startEnding(){
+ state='ending';endingPage=0;endingTime=0;held=false;buffer=0;
+ ui.stage.classList.add('story-mode');ui.hud.hidden=true;ui.controls.hidden=true;
+ document.getElementById('level-toolbar').hidden=true;
+ window.cpuAudio?.setScene('home');endingCard();
 }
 function completeGate(){
  if(boss.active&&boss.hp===0&&boss.deathTime<BOSS_DEATH_DURATION)return;
@@ -1008,8 +1021,7 @@ function completeGate(){
  state='cleared';
 
  if(unlocked>=cpuStages.length&&stageIndex===cpuStages.length-1){
-  state='won';
-  showPerformanceSummary();
+  startEnding();
   return;
  }
 
@@ -1122,7 +1134,7 @@ function spawn(){
 function fall(){crash();}
 const obstacleHeight=o=>o.arc?28+40*(.5+.5*Math.sin((o.age??0)*5)):o.h*(o.popup?(o.rise??0):1);
 function collision(o){if(obstacleHeight(o)<=0)return false;const base=o.base??FLOOR,left=X+6,right=X+SIZE-6,top=y+5,bottom=y+SIZE-3;if(right<=o.x||left>=o.x+o.w||bottom<=base-obstacleHeight(o)||top>=base)return false;return true;}
-function step(dt){if(state!=='confirm-leave'&&introEntry<=0)window.cpuDialogue.update(dt);if(state==='map'){window.cpuMap.update(dt);return;}if(state==='practice'){updateShopAnimations(dt);return;}if(state==='intro'){storyStep(dt);return;}if(state==='story-walk'){storyTime+=dt;ui.overlay.style.opacity=String(Math.max(0,1-storyTime/.75));if(storyTime>=STORY_WALK_DURATION)finishStory(true);return;}if(boss.active){if(state!=='confirm-leave'){boss.hitTime=Math.max(0,boss.hitTime-dt);if(boss.hp===0){
+function step(dt){if(state!=='confirm-leave'&&introEntry<=0)window.cpuDialogue.update(dt);if(state==='map'){window.cpuMap.update(dt);return;}if(state==='practice'){updateShopAnimations(dt);return;}if(state==='intro'){storyStep(dt);return;}if(state==='ending'){endingTime+=dt;if(endingTime>=4.5){endingPage++;endingTime=0;if(endingPage>=endingCards.length)showPerformanceSummary();else endingCard();}return;}if(state==='story-walk'){storyTime+=dt;ui.overlay.style.opacity=String(Math.max(0,1-storyTime/.75));if(storyTime>=STORY_WALK_DURATION)finishStory(true);return;}if(boss.active){if(state!=='confirm-leave'){boss.hitTime=Math.max(0,boss.hitTime-dt);if(boss.hp===0){
  const before=boss.deathTime;boss.deathTime+=dt;
  if(before<BOSS_SHOT_TIME&&boss.deathTime>=BOSS_SHOT_TIME)window.cpuAudio?.effect('splat');
  if(before<BOSS_DEATH_DURATION&&boss.deathTime>=BOSS_DEATH_DURATION){ui.overlay.hidden=false;ui.action.focus();}
@@ -1333,7 +1345,7 @@ function drawLevelBackdrop(){
   ctx.restore();
  }
 }
-function draw(){if(state==='practice')return;if(state==='map'){window.cpuMap.draw();return;}if(state==='story-walk'){window.cpuOpening?.draw(ctx,W,H,story.length-1,storyTime,Math.min(1,storyTime/STORY_WALK_DURATION));return;}if(state==='ready')window.cpuOpening?.home(previous/1000);if(state==='intro'){if(introEntry>.6)window.cpuOpening?.home(previous/1000);window.cpuOpening?.draw(ctx,W,H,storyPage,storyTime);return;}
+function draw(){if(state==='ending'){window.cpuOpening?.drawEscape(ctx,W,H,endingPage,endingTime);return;}if(state==='practice')return;if(state==='map'){window.cpuMap.draw();return;}if(state==='story-walk'){window.cpuOpening?.draw(ctx,W,H,story.length-1,storyTime,Math.min(1,storyTime/STORY_WALK_DURATION));return;}if(state==='ready')window.cpuOpening?.home(previous/1000);if(state==='intro'){if(introEntry>.6)window.cpuOpening?.home(previous/1000);window.cpuOpening?.draw(ctx,W,H,storyPage,storyTime);return;}
  const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#100d1c');bg.addColorStop(1,stageData().background);ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);ctx.lineWidth=1;ctx.strokeStyle=stageData().color+'25';
  for(let x=-(distance*.22%80);x<W;x+=80){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke();}for(let yy=10;yy<H;yy+=80){ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(W,yy);ctx.stroke();}
  drawLevelBackdrop();

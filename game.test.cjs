@@ -2,7 +2,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
-function setup(random=Math.random,captureDrawing=false,storage=new Map(),unlockAll=false){
+function setup(random=Math.random,captureDrawing=false,storage=new Map()){
  if(!storage.has('cpuEscapeCoinGrant10'))storage.set('cpuEscapeCoinGrant10','1');
  const drawing=[],drawnLabels=[];
  const testMath=Object.create(Math);testMath.random=random;
@@ -12,7 +12,7 @@ function setup(random=Math.random,captureDrawing=false,storage=new Map(),unlockA
  const document={getElementById(id){return elements[id]??=(['game','map-canvas','free-play-art','shop-preview-art'].includes(id)?Object.assign(element(),{getContext:()=>ctx}):element());},createElement:tag=>tag==='canvas'?Object.assign(element(),{getContext:()=>ctx}):element(),addEventListener(){}};
  const sandbox={document,window:{confirm:()=>true,addEventListener(n,f){listeners[n]=f;}},localStorage:{getItem:key=>storage.get(key)??null,setItem(key,value){storage.set(key,String(value));}},Phaser:{CANVAS:1,Scale:{NONE:0},Scene:class{},Game:class{constructor(config){this.config=config;const scene=new config.scene[0]();scene.textures={addCanvas(){}};scene.add={image(){return {setOrigin(){}};}};scene.create();frame=time=>scene.update(time);}}},Math:testMath};
  vm.createContext(sandbox);vm.runInContext(fs.readFileSync('questions.js','utf8'),sandbox);vm.runInContext(fs.readFileSync('journey.js','utf8'),sandbox);vm.runInContext(fs.readFileSync('map-world.js','utf8'),sandbox);vm.runInContext(fs.readFileSync('dialogue.js','utf8'),sandbox);vm.runInContext(fs.readFileSync('review.js','utf8'),sandbox);
- const source=fs.readFileSync('game.js','utf8').replace(/\r\n/g,'\n').replace('const UNLOCK_ALL_LEVELS=false;',`const UNLOCK_ALL_LEVELS=${unlockAll};`).replace('hud();\n// Start Phaser',`globalThis.physics={
+ const source=fs.readFileSync('game.js','utf8').replace(/\r\n/g,'\n').replace('hud();\n// Start Phaser',`globalThis.physics={
  set(v){if(v.stageIndex!==undefined)stageIndex=v.stageIndex;if(v.spawnCount!==undefined)spawnCount=v.spawnCount;if(v.nextSpawn!==undefined)nextSpawn=v.nextSpawn;if(v.y!==undefined)y=v.y;if(v.vy!==undefined)vy=v.vy;if(v.grounded!==undefined)grounded=v.grounded;if(v.elapsed!==undefined)elapsed=v.elapsed;if(v.distance!==undefined)distance=v.distance;if(v.revives!==undefined)revives=v.revives;if(v.obstacles)obstacles=v.obstacles;if(v.platforms)platforms=v.platforms;if(v.gaps)gaps=v.gaps;},
  get(){return {y,vy,grounded,state,unlocked,bossActive:boss.active,bossHp:boss.hp,bossMaxHp:boss.maxHp,bossDeathTime:boss.deathTime,attempts,correctCount,platforms:platforms.length,gaps:gaps.length};},
  appearance(){return {bugs:bugLooks,bosses:bossLooks,color:stageData().color,wire:blendColor(stageData().color,stageData().background,.45)};},stageDuration,step,spawn,updatePickups,heartDistance,loot(){return {revives,heartNumber,pickups,obstacles,platforms,gaps};}
@@ -181,7 +181,7 @@ test('missed hearts do not heal and restart resets the pickup schedule',()=>{
  assert.equal(s.physics.loot().heartNumber,1);assert.equal(s.physics.loot().revives,3);assert.equal(s.physics.loot().pickups.length,0);
 });
 
-test('map locks future levels and finishing each route unlocks the next',()=>{const s=setup(),e=s.elements;e.start.click();e.action.click();s.tick(210);e['tutorial-skip'].click();for(let level=0;level<6;level++){assert.equal(s.physics.get().state,'map');assert.equal(e['map-nodes'].children[level].disabled,false);if(level<5)assert.equal(e['map-nodes'].children[level+1].disabled,true);s.go(level);e.action.click();if(level===4)solveCache(s);s.physics.set({elapsed:40+level*30});s.physics.step(1/120);defeatBoss(s);assert.equal(s.physics.get().state,level===5?'won':'cleared');e.action.click();}assert.match(e['map-status'].textContent,/finally go home/);});
+test('map locks future levels and finishing each route unlocks the next',()=>{const s=setup(),e=s.elements;e.start.click();e.action.click();s.tick(210);e['tutorial-skip'].click();for(let level=0;level<6;level++){assert.equal(s.physics.get().state,'map');assert.equal(e['map-nodes'].children[level].disabled,false);if(level<5)assert.equal(e['map-nodes'].children[level+1].disabled,true);s.go(level);e.action.click();if(level===4)solveCache(s);s.physics.set({elapsed:40+level*30});s.physics.step(1/120);defeatBoss(s);if(level===5){assert.equal(s.physics.get().state,'ending');e.action.click();}assert.equal(s.physics.get().state,level===5?'won':'cleared');e.action.click();}assert.match(e['map-status'].textContent,/finally go home/);});
 test('story fades in and out automatically then reveals the map without running',()=>{const s=setup(),e=s.elements;e.start.click();for(let i=0;i<145;i++)s.physics.step(1/120);for(let i=0;i<60;i++)s.physics.step(1/120);const fadeIn=Number(e.overlay.style.opacity);assert.ok(fadeIn>0&&fadeIn<1);for(let i=0;i<600;i++)s.physics.step(1/120);assert.ok(Number(e.overlay.style.opacity)<fadeIn);for(let i=0;i<2860;i++)s.physics.step(1/120);assert.equal(s.physics.get().state,'story-walk');for(let i=0;i<300;i++)s.physics.step(1/120);assert.equal(s.physics.get().state,'map');assert.equal(e.score.textContent,0);assert.equal(e.stage.hidden,true);});
 test('wrong encounter answer explains the concept and recovery can preserve a run',()=>{const s=setup(),e=s.elements;e.action.click();s.physics.set({y:540,gaps:[{x:180,w:150}]});s.physics.step(1/120);e.answers.children[(s.correct()+1)%4].click();assert.equal(s.physics.get().state,'review');s.tick(120);assert.ok(e.feedback.textContent.length>30);e.action.click();e.answers.children[s.correct()].click();e.action.click();assert.equal(s.physics.get().state,'running');});
 
@@ -218,6 +218,7 @@ test('levels last 40 seconds plus 30 seconds per subsequent level',()=>{
   assert.equal(s.physics.get().bossMaxHp,level+3);
   assert.equal(s.physics.get().unlocked,level);
   defeatBoss(s);
+  if(level===5){assert.equal(s.physics.get().state,'ending');e.action.click();}
   assert.equal(s.physics.get().state,level===5?'won':'cleared');
   assert.match(e.chapter.textContent,/100%/);e.action.click();
  }
@@ -519,15 +520,6 @@ test('shop blocks unaffordable purchases and ignores invalid saved styles',()=>{
 });
 
 
-test('temporary testing unlock makes every map destination available',()=>{
- const s=setup(Math.random,false,new Map(),true),e=s.elements;
- e.start.click();e.action.click();s.tick(210);e['tutorial-skip'].click();
- assert.equal(s.physics.get().unlocked,5);
- for(const node of e['map-nodes'].children)assert.equal(node.disabled,false);
- s.go(5);assert.equal(s.physics.get().state,'lesson');assert.match(e.title.textContent,/CLOCK/);
-});
-
-
 test('every level renders scenery for its own component',()=>{
  const s=setup(Math.random,true);s.elements.action.click();
  const landmarks=['CENTRAL PROCESSOR','DECODER','REGISTER FILE / IMMEDIATE ACCESS','OPERAND A','HOT DATA / SHORTER PATHS','OSCILLATOR'];
@@ -739,7 +731,7 @@ test('final level displays the end-of-game performance summary',()=>{
   s.physics.step(1/120);
   defeatBoss(s);
 
-  if(level<5)e.action.click();
+  if(level<5)e.action.click();else{assert.equal(s.physics.get().state,'ending');s.tick(820);}
  }
 
  assert.equal(s.physics.get().state,'won');

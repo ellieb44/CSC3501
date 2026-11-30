@@ -19,5 +19,30 @@ ctx.restore();
 if(phase>=3)interior();
 
 ctx.fillStyle='#00000018';for(let y=0;y<180;y+=3)ctx.fillRect(0,y,320,1);ctx.restore();}
-const home=document.getElementById('opening-art');window.cpuOpening={draw,home(time){if(home){draw(home.getContext('2d'),320,180,0,time);}}};
+function drawEscape(ctx,width,height,phase,time){
+ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ if(phase>0)draw(ctx,width,height,2,2.8); // The same bedroom as the opening, without the boy.
+ ctx.save();ctx.scale(width/320,height/180);ctx.imageSmoothingEnabled=false;
+ const rect=(x,y,w,h,color)=>{ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.ceil(w),Math.ceil(h));};
+ const progress=reduced?1:Math.min(1,time/3.5);
+ if(phase===0){
+  rect(0,0,320,180,'#0a1d22');
+  for(let i=0;i<8;i++){const yy=18+i*18;rect(0,yy,320,2,'#274b48');rect((i*39)%300,yy,2,16,'#274b48');}
+  rect(0,136,320,44,'#142b31');rect(0,135,320,2,'#a8ffd5');
+  rect(239,38,48,98,'#426e68');rect(245,44,36,92,'#b3ffda');rect(251,50,24,86,'#dbffeb');
+  for(let i=0;i<7;i++){const yy=55+i*12;rect(232+((i*17)%60),yy,3,3,'#f9ffe4');}
+ }
+ if(phase===1){
+  const glow=reduced ? .35 : .25+.15*Math.sin(time*5);ctx.globalAlpha=glow;
+  rect(190,45,66,58,'#a8ffd5');ctx.globalAlpha=1;
+  for(let i=0;i<8;i++)rect(185+(i*13)%61,53+(i*17)%45,2,2,'#d7ffeb');
+ }
+ const x=phase===0?105+progress*118:phase===1?214-progress*67:147;
+ const y=phase===0?99:phase===1?73+progress*15:88;
+ const scale=phase===1?Math.max(.4,3*progress):3;
+ boy.forEach((row,yy)=>[...row].forEach((c,xx)=>{const color={h:courierHair,s:'#dfac8f',e:'#211b2c',c:'#a8bbdb',l:'#666886'}[c];if(color)rect(x+xx*scale,y+yy*scale,scale,scale,color);}));
+ if(phase===2){rect(194,47,58,46,'#203738');rect(200,56,49,35,'#898488');rect(204,60,41,26,'#638c92');rect(220,91,8,5,'#aaa29d');rect(211,95,26,2,'#b4a9a2');}
+ ctx.restore();
+}
+const home=document.getElementById('opening-art');window.cpuOpening={draw,drawEscape,home(time){if(home){draw(home.getContext('2d'),320,180,0,time);}}};
 })();

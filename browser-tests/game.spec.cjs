@@ -152,8 +152,19 @@ test('boss health, turnaround, answers, defeat, and final victory work in Phaser
    await page.click('#action');
   }
   await expect(page.locator('#stage')).not.toHaveClass(/boss-mode/);
-  expect(await page.evaluate(()=>window.musicScenes.at(-1))).toEqual(stage);
+  expect(await page.evaluate(()=>window.musicScenes.at(-1))).toEqual(stage===5?'home':stage);
+  if(stage===5){
+   await expect(page.locator('#title')).toHaveText('The way out.');
+   await expect(page.locator('#stage')).toHaveClass(/story-mode/);
+   await page.screenshot({path:test.info().outputPath('ending.png')});
+   await page.getByRole('button',{name:'Skip ending'}).click();
+  }
   await expect(page.locator('#title')).toHaveText(stage===5?'The boy is finally home.':'CPU complete!');
+  if(stage===5){
+   await expect(page.locator('#victory-art')).toBeVisible();
+   expect(await page.locator('#victory-art').evaluate(image=>image.complete&&image.naturalWidth>0)).toBe(true);
+   await expect(page.locator('#description')).toContainText('Levels completed:');
+  }else await expect(page.locator('#victory-art')).toBeHidden();
  }
  expect(errors).toEqual([]);
 });
