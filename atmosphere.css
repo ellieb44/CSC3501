@@ -234,3 +234,25 @@
 .heart.lost .heart-shape{fill:#18202e;stroke:#977589}
 .heart.lost .heart-shade,.heart.lost .heart-glint{display:none}
 #stage.boss-mode #hud{z-index:5}
+#description.performance-summary {
+ white-space: pre-line;
+ text-align: left;
+ width: fit-content;
+ max-width: 100%;
+ margin: 18px auto;
+ padding: 16px 24px;
+ border: 1px solid #655270;
+ background: #211a2e;
+ color: #f6efde;
+ font-family: monospace;
+ font-size: clamp(11px, 1.3vw, 15px);
+ line-height: 1.65;
+}
+
+@media(max-width:600px){
+ #description.performance-summary {
+  padding: 10px 14px;
+  font-size: 11px;
+  line-height: 1.5;
+ }
+}
