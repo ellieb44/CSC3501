@@ -627,6 +627,18 @@ card.append(
  }
 
 window.cpuAchievements=Object.freeze({
+ reset(){
+  unlocked.clear();defeatedBosses.clear();knowledgeProgress=0;
+  activity.powerUps=0;activity.playTime=0;unsavedPlayTime=0;
+  levelEligibility=createLevelEligibility();notificationQueue.length=0;
+  try{
+   localStorage.setItem(SAVE_KEY,'[]');
+   localStorage.setItem(BOSS_SAVE_KEY,'[]');
+   localStorage.setItem(KNOWLEDGE_SAVE_KEY,'0');
+   localStorage.setItem(ACTIVITY_SAVE_KEY,JSON.stringify(activity));
+  }catch{}
+  setStoryEligibility(false);
+ },
  unlock,
  isUnlocked,
  getAll,
