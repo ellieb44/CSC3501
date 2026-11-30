@@ -717,3 +717,100 @@ test('new game shows the tutorial and resets story progress while continue resto
  assert.equal(fresh.character.has('lsu-fan'),true);
  assert.equal(storage.get('cpuEscapeFreeBest'),'125');
 });
+test('final level displays the end-of-game performance summary',()=>{
+ const s=setup();
+ const e=s.elements;
+
+ e.start.click();
+ e.action.click();
+ s.tick(210);
+ e['tutorial-skip'].click();
+
+ for(let level=0;level<6;level++){
+  s.go(level);
+  e.action.click();
+  s.physics.set({elapsed:30+level*30});
+  s.physics.step(1/120);
+  defeatBoss(s);
+
+  if(level<5)e.action.click();
+ }
+
+ assert.equal(s.physics.get().state,'won');
+ assert.equal(e.title.textContent,'The boy is finally home.');
+ assert.match(e.description.textContent,/Levels completed: 6\/6/);
+ assert.match(e.description.textContent,/Correct answers: [1-9]\d*/);
+ assert.match(e.description.textContent,/Incorrect answers: 0/);
+ assert.match(e.description.textContent,/Answer accuracy: 100%/);
+ assert.match(e.description.textContent,/Questions skipped: 0/);
+ assert.match(e.description.textContent,/Automatic answers: 0/);
+ assert.match(e.description.textContent,/Power-ups collected: \d+/);
+ assert.match(e.description.textContent,/Running time: \d+:\d{2}/);
+ assert.match(e.description.textContent,/Total stars: 18\/18/);
+ assert.equal(e.action.textContent,'Return to map');
+
+ e.action.click();
+ assert.equal(s.physics.get().state,'map');
+});
+test('story performance statistics are saved after completing a level',()=>{
+ const storage=new Map();
+ const s=setup(Math.random,false,storage);
+ const e=s.elements;
+
+ e.start.click();
+ e.action.click();
+ s.tick(210);
+ e['tutorial-skip'].click();
+
+ s.go(0);
+ e.action.click();
+ s.physics.set({elapsed:30});
+ s.physics.step(1/120);
+ defeatBoss(s);
+
+ const saved=JSON.parse(storage.get('cpuEscapeStory'));
+
+ assert.ok(saved.performance);
+ assert.ok(saved.performance.correct>0);
+ assert.equal(saved.performance.incorrect,0);
+ assert.equal(saved.performance.skipped,0);
+ assert.equal(saved.performance.automatic,0);
+ assert.ok(saved.performance.playTime>=0);
+ assert.equal(saved.stars[0],3);
+});
+test('starting a new game resets all performance statistics',()=>{
+ const storage=new Map([
+  ['cpuEscapeStory',JSON.stringify({
+   stars:[3,2,null,null,null,null],
+   performance:{
+    correct:12,
+    incorrect:4,
+    skipped:2,
+    automatic:1,
+    powerUps:5,
+    playTime:120
+   }
+  })]
+ ]);
+
+ const s=setup(Math.random,false,storage);
+ const e=s.elements;
+
+ e.start.click();
+ e.action.click();
+ s.tick(210);
+ e['tutorial-skip'].click();
+
+ const saved=JSON.parse(storage.get('cpuEscapeStory'));
+
+ assert.deepEqual(saved.performance,{
+  correct:0,
+  incorrect:0,
+  skipped:0,
+  automatic:0,
+  powerUps:0,
+  playTime:0
+ });
+
+ assert.deepEqual(saved.stars,Array(6).fill(null));
+});

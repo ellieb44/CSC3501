@@ -470,16 +470,67 @@ const finishScreenX=()=>X+Math.max(0,stageLength(stageIndex)-runDistance(stageIn
 const stageStart=index=>Array.from({length:index},(_,i)=>stageLength(i)).reduce((sum,length)=>sum+length,0);
 let stageIndex=0,gateAt=stageLength(0),gate=false,recovery=false,correctCount=0,attempts=0,levelWrong=0,levelDeaths=0;
 let levelStars=Array(cpuStages.length).fill(null);
+function createPerformanceStats(){
+ return {
+  correct:0,
+  incorrect:0,
+  skipped:0,
+  automatic:0,
+  powerUps:0,
+  playTime:0
+ };
+}
+
+let storyPerformance=createPerformanceStats();
+
+function recordPerformanceAnswer(correct,skipped=false,automatic=false){
+ if(skipped){
+  storyPerformance.skipped++;
+ }else if(automatic){
+  storyPerformance.automatic++;
+ }else if(correct){
+  storyPerformance.correct++;
+ }else{
+  storyPerformance.incorrect++;
+ }
+}
+
+function performanceAccuracy(){
+ const total=storyPerformance.correct+storyPerformance.incorrect;
+ return total>0
+  ? Math.round(storyPerformance.correct/total*100)
+  : null;
+}
+
+function formatPlayTime(seconds){
+ const minutes=Math.floor(seconds/60);
+ const remaining=Math.floor(seconds%60);
+ return `${minutes}:${String(remaining).padStart(2,'0')}`;
+}
 const SAVE_KEY='cpuEscapeStory';
 const continueGameButton=document.getElementById('continue-game');
 const validStarRating=value=>Number.isInteger(value)&&value>=0&&value<=3;
 function readStorySave(){
  try{
   const current=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');
-  if(Array.isArray(current?.stars))return current.stars;
+  if(Array.isArray(current?.stars)){
+ const savedPerformance=current.performance;
+
+ if(savedPerformance&&typeof savedPerformance==='object'){
+  for(const key of Object.keys(storyPerformance)){
+   const value=savedPerformance[key];
+   if(Number.isFinite(value)&&value>=0){
+    storyPerformance[key]=value;
+   }
+  }
+ }
+
+ return current.stars;
+}
   const legacy=JSON.parse(localStorage.getItem('cpuEscapeLevelStars')||'null');
   if(Array.isArray(legacy)&&legacy.some(validStarRating))return legacy;
  }catch{}
+ 
  return null;
 }
 const savedStars=readStorySave();
@@ -497,7 +548,12 @@ window.cpuAchievements?.evaluateProgression(levelStars);
 function saveStory(){
  hasStorySave=true;
  continueGameButton.disabled=false;
- try{localStorage.setItem(SAVE_KEY,JSON.stringify({stars:levelStars}));}catch{}
+ try{
+ localStorage.setItem(SAVE_KEY,JSON.stringify({
+  stars:levelStars,
+  performance:storyPerformance
+ }));
+}catch{}
 }
 function awardLevelStars(){
  const stars=Math.max(0,3-levelWrong-(levelDeaths>0?1:0));
@@ -610,6 +666,11 @@ function askBossQuestion(){
 function resolveBossQuestion(q,index,button,skipped=false){
  if(state!=='boss-question')return;hideSkip();
  const correct=index===q.correctAnswer;
+ recordPerformanceAnswer(
+ correct,
+ skipped,
+ equippedStyle==='felipe'&&!skipped&&button===null
+);
  if(!correct){levelWrong++;window.cpuReview.recordMiss(q);}
  if(!skipped)attempts++;
  if(correct){if(!skipped)correctCount++;boss.hp--;boss.hitTime=.6;}
@@ -648,7 +709,7 @@ function updateJumpPickups(){
   let surface=FLOOR;
   for(const p of platforms)if(pickup.x>=p.x&&pickup.x<=p.x+p.w)surface=Math.min(surface,FLOOR-p.h);
   pickup.y=surface-52;
-  if(pickup.x+16>X&&pickup.x-16<X+SIZE&&pickup.y+16>y&&pickup.y-16<y+SIZE){doubleJump=10;jumpNotice=2;noticeText='DOUBLE JUMP / 10 SECONDS';jumpPickups=[];window.cpuAudio?.effect('correct');break;}
+  if(pickup.x+16>X&&pickup.x-16<X+SIZE&&pickup.y+16>y&&pickup.y-16<y+SIZE){doubleJump=10;if(!freePlay)storyPerformance.powerUps++;jumpNotice=2;noticeText='DOUBLE JUMP / 10 SECONDS';jumpPickups=[];window.cpuAudio?.effect('correct');break;}
  }
  jumpPickups=jumpPickups.filter(pickup=>pickup.x>-30);
 }
@@ -660,7 +721,7 @@ function updateGhostPickups(){
   for(const p of platforms)if(pickup.x>=p.x&&pickup.x<=p.x+p.w)surface=Math.min(surface,FLOOR-p.h);
   pickup.y=surface-52;
   if(pickup.x+16>X&&pickup.x-16<X+SIZE&&pickup.y+16>y&&pickup.y-16<y+SIZE){
-   ghostTime=5;noticeText='GHOST MODE / 5 SECONDS';jumpNotice=2;pickup.collected=true;window.cpuAudio?.effect('correct');
+   ghostTime=5;if(!freePlay)storyPerformance.powerUps++;noticeText='GHOST MODE / 5 SECONDS';jumpNotice=2;pickup.collected=true;window.cpuAudio?.effect('correct');
   }
  }
  ghostPickups=ghostPickups.filter(pickup=>!pickup.collected&&pickup.x>-30);
@@ -673,7 +734,7 @@ function updateSlowPickups(){
   for(const p of platforms)if(pickup.x>=p.x&&pickup.x<=p.x+p.w)surface=Math.min(surface,FLOOR-p.h);
   pickup.y=surface-52;
   if(pickup.x+16>X&&pickup.x-16<X+SIZE&&pickup.y+16>y&&pickup.y-16<y+SIZE){
-   slowTime=6;speed=360*.9;noticeText='SLOW DOWN / 6 SECONDS';jumpNotice=2;pickup.collected=true;window.cpuAudio?.effect('correct');
+   slowTime=6;if(!freePlay)storyPerformance.powerUps++;speed=360*.9;noticeText='SLOW DOWN / 6 SECONDS';jumpNotice=2;pickup.collected=true;window.cpuAudio?.effect('correct');
   }
  }
  slowPickups=slowPickups.filter(pickup=>!pickup.collected&&pickup.x>-30);
@@ -725,7 +786,7 @@ function startFreePlay(){
  hud();
 }
 function save(){best=Math.max(best,Math.floor(distance/10)*(equippedStyle==='mike'?2:1));try{localStorage.setItem('cpuEscapeBest',String(best));}catch{}}
-function modal(label,title,description,button,callback){hideSkip();held=false;buffer=0;ui.overlay.hidden=false;ui.eyebrow.textContent=label;ui.title.textContent=title;window.cpuDialogue.clear();window.cpuDialogue.write(ui.description,description);ui.answers.replaceChildren();ui.feedback.textContent='';ui.action.textContent=button;ui.action.hidden=!button;action=callback;if(button)ui.action.focus();}
+function modal(label,title,description,button,callback){ui.description.classList.remove('performance-summary');hideSkip();held=false;buffer=0;ui.overlay.hidden=false;ui.eyebrow.textContent=label;ui.title.textContent=title;window.cpuDialogue.clear();window.cpuDialogue.write(ui.description,description);ui.answers.replaceChildren();ui.feedback.textContent='';ui.action.textContent=button;ui.action.hidden=!button;action=callback;if(button)ui.action.focus();}
 function resume(){applyLevelColor();window.cpuDialogue.clear();ui.controls.hidden=false;ui.hud.hidden=false;state='running';held=false;buffer=0;ui.overlay.hidden=true;}
 function start(index=0){freePlay=false;resetBoss();resetBugTrail();window.cpuAudio?.setScene(index);document.getElementById('level-toolbar').hidden=false;document.getElementById('world-map').hidden=true;ui.stage.classList.remove('story-mode');stageIndex=0;gateAt=stageLength(0);gate=false;recovery=false;correctCount=0;attempts=0;levelWrong=0;levelDeaths=0;ui.home.hidden=true;ui.stage.hidden=false;ui.controls.hidden=false;ui.hud.hidden=false;revives=reviveLimit();automaticRecovery=equippedStyle==='golden-girl';pickups=[];heartNumber=1;jumpPickups=[];nextJumpPickup=600;slowPickups=[];nextSlowPickup=3000;ghostPickups=[];nextGhostPickup=1800;ghostTime=0;slowTime=0;doubleJump=0;jumpNotice=0;noticeText='';airJumpUsed=false;distance=0;elapsed=0;speed=360*.92;y=FLOOR-SIZE;vy=0;angle=0;obstacles=[];platforms=[];gaps=[];grounded=true;spawnCount=0;nextSpawn=850;invincible=0;resume();hud();canvas.focus();}
 ui.action.addEventListener('click',()=>{ui.overlay.style.opacity='1';action?.();});
@@ -862,7 +923,65 @@ document.getElementById('leave-level').addEventListener('click',()=>{if(state!==
 leaveDialog.addEventListener('keydown',e=>{if(e.code==='Escape'){e.preventDefault();cancelMap();}if(e.code==='Tab'){e.preventDefault();(document.activeElement===stayButton?document.getElementById('leave-level'):stayButton).focus();}});
 function pause(){if(state==='map'){window.cpuMap.stop();return;}if(state!=='running')return;state='paused';modal('CIRCUIT / PAUSED','Catch your breath.','Your distance and speed are preserved.','Resume →',resume);}
 function clearRunway(){resetBugTrail();obstacles=[];platforms=[];gaps=[];grounded=true;nextSpawn=distance+speed*2;y=FLOOR-SIZE;vy=0;invincible=1.5;resume();}
-function completeGate(){if(boss.active&&boss.hp===0&&boss.deathTime<BOSS_DEATH_DURATION)return;resetBoss();window.cpuAudio?.setScene(stageIndex);window.cpuAudio?.effect('clear');save();const earnedStars=awardLevelStars(),rating=`Stars: ${earnedStars} / 3. Best: ${levelStars[stageIndex]} / 3.`;unlocked=Math.max(unlocked,stageIndex+1);gate=false;state='cleared';if(unlocked>=cpuStages.length&&stageIndex===cpuStages.length-1){state='won';modal('COMPUTER / ESCAPE SUCCESSFUL','The boy is finally home.',`All ${cpuStages.length} routes cleared. You outran the bug and learned how the computer works. First-answer accuracy this run: ${correctCount}/${attempts}. ${rating}`,'Return to map',showMap);return;}modal('LEVEL / CLEARED',stageData().name+' complete!',cpuStages[stageIndex+1].name+' is now unlocked. '+rating+' Choose your next stop on the map.','Return to map',showMap);}
+function performanceSummary(){
+ const accuracy=performanceAccuracy();
+ const completed=levelStars.filter(stars=>stars!==null).length;
+ const totalStars=levelStars.reduce((total,stars)=>total+(stars??0),0);
+
+ return [
+  `Levels completed: ${completed}/${cpuStages.length}`,
+  `Correct answers: ${storyPerformance.correct}`,
+  `Incorrect answers: ${storyPerformance.incorrect}`,
+  `Answer accuracy: ${accuracy===null?'N/A':accuracy+'%'}`,
+  `Questions skipped: ${storyPerformance.skipped}`,
+  `Automatic answers: ${storyPerformance.automatic}`,
+  `Power-ups collected: ${storyPerformance.powerUps}`,
+  `Running time: ${formatPlayTime(storyPerformance.playTime)}`,
+  `Total stars: ${totalStars}/${cpuStages.length*3}`
+ ].join('\n');
+}
+
+function showPerformanceSummary(){
+ modal(
+  'FINAL PERFORMANCE SUMMARY',
+  'The boy is finally home.',
+  performanceSummary(),
+  'Return to map',
+  showMap
+ );
+
+ window.cpuDialogue.finish(ui.description);
+ ui.description.classList.add('performance-summary');
+}
+function completeGate(){
+ if(boss.active&&boss.hp===0&&boss.deathTime<BOSS_DEATH_DURATION)return;
+
+ resetBoss();
+ window.cpuAudio?.setScene(stageIndex);
+ window.cpuAudio?.effect('clear');
+ save();
+
+ const earnedStars=awardLevelStars();
+ const rating=`Stars: ${earnedStars} / 3. Best: ${levelStars[stageIndex]} / 3.`;
+
+ unlocked=Math.max(unlocked,stageIndex+1);
+ gate=false;
+ state='cleared';
+
+ if(unlocked>=cpuStages.length&&stageIndex===cpuStages.length-1){
+  state='won';
+  showPerformanceSummary();
+  return;
+ }
+
+ modal(
+  'LEVEL / CLEARED',
+  stageData().name+' complete!',
+  cpuStages[stageIndex+1].name+' is now unlocked. '+rating+' Choose your next stop on the map.',
+  'Return to map',
+  showMap
+ );
+}
 function askQuestion(isRecovery=false){
  state='quiz';recovery=isRecovery;const q=cpuQuestions[nextQuestion()];
  modal((gate?'SECTOR GATE':'BUG ENCOUNTER')+(isRecovery?' / RECOVERY':' / CPU CHECK'),q.question,isRecovery?'One more chance. Use the explanation you just learned.':gate?'Prove what you learned to open the next sector.':'The bug caught you. Answer to escape. A wrong answer gives you an explanation and one recovery question.','',null);
